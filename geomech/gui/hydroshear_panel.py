@@ -243,7 +243,7 @@ class HydroshearPanel(QWidget):
     def _stereonet_grad(self, s: hs.StereonetResult):
         w = self.plots["grad"]; ax = w.clear()
         cs = ax.contourf(s.y, s.x, s.pp_gr, 80, cmap="jet")
-        cb = w.figure.colorbar(cs, ax=ax); cb.set_label("P'_c (MPa/km)")
+        cb = w.figure.colorbar(cs, ax=ax); cb.set_label(r"$P'_c$ (MPa/km)")
         c = ax.contour(s.y, s.x, s.pp_gr, levels=[s.gr_f], colors="k", linewidths=2)
         ax.clabel(c, fontsize=10, colors="yellow")
         ax.set_aspect("equal"); ax.set_axis_off()

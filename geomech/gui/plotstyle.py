@@ -67,7 +67,7 @@ _font_scale = 1.0
 
 class ScientificFormatter(ScalarFormatter):
     """ScalarFormatter that writes the exponent as x10^n in math text once the values leave
-    10^-3..10^4 (so 1000 m stays "1000", not "1.0 x10^3"), optionally with a fixed number of decimals on the tick labels."""
+    the plain range (axis magnitude 10^-2 up to 9999: 1000 m stays "1000", not "1.0 x10^3"), optionally with a fixed number of decimals on the tick labels."""
 
     def __init__(self, decimals: int | None = None):
         super().__init__(useMathText=True)

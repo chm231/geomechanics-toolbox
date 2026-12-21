@@ -134,3 +134,29 @@ def test_set_enabled_switches_rcparams_and_restores_them():
     plotstyle.set_enabled(False)
     assert not plotstyle.enabled()
     assert {k: matplotlib.rcParams[k] for k in before} == before
+
+
+def test_screen_fonts_have_a_readable_floor():
+    fig, ax = plt.subplots(figsize=(3, 2))                  # small window: adaptive factor clipped low
+    ax.plot([0, 1], [0, 1]); ax.set_xlabel("x"); ax.set_title("t")
+    for scale in (1.0, 0.5):
+        plotstyle.set_font_scale(scale)
+        plotstyle.style_figure(fig)
+        assert ax.xaxis.label.get_fontsize() >= plotstyle.SCREEN_MIN.label
+        assert ax.title.get_fontsize() >= plotstyle.SCREEN_MIN.title
+        assert ax.xaxis.get_tick_params(which="major")["labelsize"] >= plotstyle.SCREEN_MIN.tick
+    plotstyle.set_font_scale(1.0)
+    big, bax = plt.subplots(figsize=(8, 6))                   # the floor never raises normal sizes
+    bax.set_xlabel("x"); plotstyle.style_figure(big)
+    assert bax.xaxis.label.get_fontsize() == plotstyle.SCREEN.label
+    plt.close(fig); plt.close(big)
+
+
+@pytest.mark.parametrize("top, sci", [(1000, False), (9000, False), (2e4, True), (0.05, False), (0.005, True)])
+def test_plain_numbers_from_0_01_to_9999(top, sci):
+    fig, ax = plt.subplots()
+    ax.plot([0, top], [0, 1])
+    plotstyle.style_axes(ax)
+    fig.canvas.draw()
+    assert bool(ax.xaxis.get_offset_text().get_text()) == sci
+    plt.close(fig)
