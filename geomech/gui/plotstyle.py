@@ -122,6 +122,16 @@ def _is_colorbar(ax) -> bool:
     return getattr(ax, "_colorbar", None) is not None
 
 
+def _all_axes(fig) -> list:
+    """The figure's axes plus their inset axes (e.g. a colour bar attached with ax.inset_axes,
+    which fig.axes does not list)."""
+    out = []
+    for ax in fig.axes:
+        out.append(ax)
+        out.extend(a for a in getattr(ax, "child_axes", []) if a not in out)
+    return out
+
+
 def _n_plots(fig) -> int:
     return sum(1 for ax in fig.axes if not _is_colorbar(ax))
 
@@ -210,7 +220,7 @@ def style_figure(fig, sizes: Sizes = SCREEN, decimals: int | None = None, adapti
         s = Sizes(*(max(a, b) for a, b in zip((s.title, s.label, s.tick, s.legend, s.offset),
                                                 (SCREEN_MIN.title, SCREEN_MIN.label, SCREEN_MIN.tick,
                                                  SCREEN_MIN.legend, SCREEN_MIN.offset))), line=s.line)
-    for ax in fig.axes:
+    for ax in _all_axes(fig):
         style_axes(ax, s, decimals)
     st = getattr(fig, "_suptitle", None)
     if st is not None:

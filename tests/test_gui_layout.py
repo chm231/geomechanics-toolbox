@@ -170,3 +170,23 @@ def test_thermal_labels(app):
     ax = p.plot_prof.figure.axes[0]
     assert ax.xaxis.get_offset_text().get_text() == ""   # 0-1000 m written as plain numbers
     w.close()
+
+
+def test_hydroshear_polygon_colour_bars_match_the_plot_height(app):
+    from geomech.gui.hydroshear_panel import HydroshearPanel
+    w = _window(HydroshearPanel()); p = w.panel
+    p.add_joint(); p.quick_run(); p.advanced_run()
+    for key, n in (("pcm", 1), ("pco", 2), ("down", 1)):
+        mw = p.plots[key]
+        p.tabs.setCurrentWidget(mw); QApplication.processEvents(); mw.canvas.draw()
+        plots = mw.figure.axes
+        assert len(plots) == n                                   # colour bars are insets, not extra plots
+        r = mw.canvas.get_renderer()
+        for ax in plots:
+            (cax,) = ax.child_axes
+            a, c = ax.get_window_extent(r), cax.get_window_extent(r)
+            assert c.height == pytest.approx(a.height, rel=0.02)
+            assert c.x0 > a.x1                                   # beside the plot, not on it
+            assert len(cax.get_yticks()) <= 8
+            assert cax.yaxis.get_ticklabels()[0].get_fontfamily() == plotstyle.SERIF   # styled like the plots
+    w.close()

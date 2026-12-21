@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import numpy as np
+from matplotlib.ticker import MaxNLocator
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox, QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
@@ -174,9 +175,10 @@ class HydroshearPanel(QWidget):
                 if self.cb_pcm.isChecked():
                     self._polygon(self.plots["pcm"], r, p, r.kcm, "Minimum critical pressure", r"$k_{cm}$" if norm else r"$P_{cm}$ (MPa)", norm, scale=True)
                 if self.cb_pco.isChecked():
-                    self._polygon(self.plots["pco"], r, p, r.kco, "Cut-off pressure" + (", kco" if norm else ", Pco"),
-                                  r"$k_{co}$" if norm else r"$P_{co}$ (MPa)", norm, scale=True,
-                                  second=(r.pro_pco, "Probability of shearing with high tendency (by " + ("kco" if norm else "Pco") + ")"))
+                    sym = r"$k_{co}$" if norm else r"$P_{co}$"
+                    self._polygon(self.plots["pco"], r, p, r.kco, "Cut-off pressure, " + sym,
+                                  sym if norm else sym + " (MPa)", norm, scale=True,
+                                  second=(r.pro_pco, "Probability of shearing\nwith high tendency (by " + sym + ")", "Probability"))
                 if self.cb_down.isChecked():
                     self._polygon(self.plots["down"], r, p, r.pro_down, "Probability of downward shearing", "", norm, scale=False)
             if self.cb_pc.isChecked() or self.cb_grad.isChecked():
@@ -200,10 +202,9 @@ class HydroshearPanel(QWidget):
         axes = [fig.add_subplot(1, 2 if second else 1, 1)]
         panels = [(z * (f if scale else 1.0), title, cbar)]
         if second is not None:
-            axes.append(fig.add_subplot(1, 2, 2)); panels.append((second[0], second[1], ""))
+            axes.append(fig.add_subplot(1, 2, 2)); panels.append(second)
         for ax, (val, ttl, cb_label) in zip(axes, panels):
             cs = ax.contourf(r.x * f, r.y * f, val, 80, cmap="jet")
-            cb = fig.colorbar(cs, ax=ax); cb.set_label(cb_label)
             solid, dashed = r.frame_lines()
             for xs, ys in solid:
                 ax.plot(np.array(xs) * f, np.array(ys) * f, "k", linewidth=1)
@@ -211,8 +212,12 @@ class HydroshearPanel(QWidget):
                 ax.plot(np.array(xs) * f, np.array(ys) * f, "--k")
             ax.set_xlim(0, 1.1 * r.mup / r.mum * f); ax.set_ylim(0, 1.1 * r.mup / r.mum * f)
             ax.set_aspect("equal")
-            ax.set_xlabel("Normalized min. horizontal stress, $k_h$" if norm else "Min. horizontal stress, Shmin (MPa)", fontweight="bold")
-            ax.set_ylabel("Normalized max. horizontal stress, $k_H$" if norm else "Max. horizontal stress, SHmax (MPa)", fontweight="bold")
+            # the colour bar hangs on the (square) axes, so it is exactly as tall as the plot
+            cax = ax.inset_axes([1.04, 0.0, 0.05, 1.0])
+            cb = fig.colorbar(cs, cax=cax); cb.set_label(cb_label)
+            cb.locator = MaxNLocator(nbins=6); cb.update_ticks()      # 80 contour levels would crowd the bar
+            ax.set_xlabel(r"$k_h = S_{hmin}/S_v$" if norm else r"$S_{hmin}$ (MPa)")
+            ax.set_ylabel(r"$k_H = S_{Hmax}/S_v$" if norm else r"$S_{Hmax}$ (MPa)")
             ax.set_title(ttl, fontweight="bold")
         w.draw()
 
