@@ -5,7 +5,7 @@ import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox, QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
-    QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
+    QMessageBox, QPushButton, QHeaderView, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from geomech.core import hydroshear as hs
@@ -67,11 +67,12 @@ class HydroshearPanel(QWidget):
         row.addWidget(b1); row.addWidget(b2); row.addWidget(b3)
         v.addLayout(row)
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["Dip (deg.)", "Dip direction (deg.)", "Pc (MPa)", "Initiation & propagation*"])
-        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setHorizontalHeaderLabels(["Dip (°)", "Dip dir. (°)", "Pc (MPa)", "Growth*"])
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeaderItem(3).setToolTip("Initiation & propagation (see the note below the table)")
         self.table.setMinimumHeight(160)
         v.addWidget(self.table)
-        v.addWidget(QLabel("* 0: initiation at casing shoe & upward migration\n  1: initiation at well toe & downward migration"))
+        v.addWidget(QLabel("* Growth  0: initiation at casing shoe & upward migration\n  1: initiation at well toe & downward migration"))
         left.addWidget(g)
 
         self.btn_run = QPushButton("Run")
@@ -171,10 +172,10 @@ class HydroshearPanel(QWidget):
                 r = hs.polygon_group(p.phi_rad, p.Sv * MPA, p.rho_r, p.rho_f, p.alpha,
                                      with_pco=self.cb_pco.isChecked() or self.cb_down.isChecked())
                 if self.cb_pcm.isChecked():
-                    self._polygon(self.plots["pcm"], r, p, r.kcm, "Minimum critical pressure", "k_cm" if norm else "P_cm (MPa)", norm, scale=True)
+                    self._polygon(self.plots["pcm"], r, p, r.kcm, "Minimum critical pressure", r"$k_{cm}$" if norm else r"$P_{cm}$ (MPa)", norm, scale=True)
                 if self.cb_pco.isChecked():
                     self._polygon(self.plots["pco"], r, p, r.kco, "Cut-off pressure" + (", kco" if norm else ", Pco"),
-                                  "k_co" if norm else "P_co (MPa)", norm, scale=True,
+                                  r"$k_{co}$" if norm else r"$P_{co}$ (MPa)", norm, scale=True,
                                   second=(r.pro_pco, "Probability of shearing with high tendency (by " + ("kco" if norm else "Pco") + ")"))
                 if self.cb_down.isChecked():
                     self._polygon(self.plots["down"], r, p, r.pro_down, "Probability of downward shearing", "", norm, scale=False)
@@ -210,8 +211,8 @@ class HydroshearPanel(QWidget):
                 ax.plot(np.array(xs) * f, np.array(ys) * f, "--k")
             ax.set_xlim(0, 1.1 * r.mup / r.mum * f); ax.set_ylim(0, 1.1 * r.mup / r.mum * f)
             ax.set_aspect("equal")
-            ax.set_xlabel("Normalized min. horizontal stress, k_h" if norm else "Min. horizontal stress, Shmin (MPa)", fontweight="bold")
-            ax.set_ylabel("Normalized max. horizontal stress, k_H" if norm else "Max. horizontal stress, SHmax (MPa)", fontweight="bold")
+            ax.set_xlabel("Normalized min. horizontal stress, $k_h$" if norm else "Min. horizontal stress, Shmin (MPa)", fontweight="bold")
+            ax.set_ylabel("Normalized max. horizontal stress, $k_H$" if norm else "Max. horizontal stress, SHmax (MPa)", fontweight="bold")
             ax.set_title(ttl, fontweight="bold")
         w.draw()
 
@@ -220,7 +221,7 @@ class HydroshearPanel(QWidget):
         f = 1.0 if norm else p.Sv
         ax1 = fig.add_subplot(1, 2, 1)
         cs = ax1.contourf(s.y, s.x, s.kc * f, 80, cmap="jet")
-        cb = fig.colorbar(cs, ax=ax1, shrink=0.55); cb.set_label("k_c" if norm else "P_c (MPa)")
+        cb = fig.colorbar(cs, ax=ax1, shrink=0.55); cb.set_label(r"$k_c$" if norm else r"$P_c$ (MPa)")
         c = ax1.contour(s.y, s.x, s.kc * f, levels=sorted([s.nor_Pco * f, s.nor_sig3 * f]), colors="k", linewidths=2)
         ax1.clabel(c, fontsize=10, colors="yellow")
         ax1.set_aspect("equal"); ax1.set_axis_off()
@@ -228,11 +229,11 @@ class HydroshearPanel(QWidget):
         ax2 = fig.add_subplot(1, 2, 2)
         ax2.plot(s.p * f, s.prob * 100, "k", linewidth=1.5)
         ax2.grid(True)
-        ax2.set_xlabel("Normalized injection pressure, k_PP" if norm else "Injection pressure, P_w (MPa)")
+        ax2.set_xlabel(r"Normalized injection pressure, $k_{PP}$" if norm else r"Injection pressure, $P_w$ (MPa)")
         ax2.set_ylabel("Probability of shearing (%)")
         ax2.set_xlim(s.p.min() * f, s.p.max() * f); ax2.set_ylim(0, 100)
         dp = s.p[1] - s.p[0]
-        for xv, label in ((s.nor_sig3, "k_w = k_3" if norm else "P_w = S_3"), (s.nor_Pco, "k_w = k_co" if norm else "P_w = P_co")):
+        for xv, label in ((s.nor_sig3, r"$k_w = k_3$" if norm else r"$P_w = S_3$"), (s.nor_Pco, r"$k_w = k_{co}$" if norm else r"$P_w = P_{co}$")):
             i = int(round((xv - s.nor_Pcm) / dp))
             if 0 <= i < len(s.prob):
                 ax2.plot(xv * f, 100 * s.prob[i], "ks")

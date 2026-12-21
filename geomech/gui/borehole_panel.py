@@ -5,13 +5,13 @@ import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QButtonGroup, QCheckBox, QComboBox, QFileDialog, QFormLayout, QGridLayout, QGroupBox,
-    QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QRadioButton, QScrollArea,
+    QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton, QRadioButton, QScrollArea,
     QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from geomech.core import borehole as bh
 from geomech.gui.mplcanvas import MplWidget
-from geomech.gui.util import fit_scroll_width
+from geomech.gui.util import fit_scroll_width, fit_table_height
 from geomech.gui.worker import run_async
 
 
@@ -67,24 +67,27 @@ class BoreholePanel(QWidget):
         self.el_group.idToggled.connect(lambda *_: self._elastic_changed())
         v.addLayout(row)
         grid = QGridLayout()
-        self.in_v, self.in_v_, self.in_E, self.in_E_, self.in_G_ = _edit("0.25", 60), _edit("0.25", 60), _edit("100", 60), _edit("100", 60), _edit("100", 60)
-        for c, (lbl, e, u) in enumerate((("ν", self.in_v, ""), ("ν'", self.in_v_, ""), ("E", self.in_E, "GPa"),
-                                         ("E'", self.in_E_, "GPa"), ("G'", self.in_G_, "GPa"))):
-            grid.addWidget(QLabel(lbl), 0, 2 * c); grid.addWidget(e, 1, 2 * c); grid.addWidget(QLabel(u), 1, 2 * c + 1)
+        self.in_v, self.in_v_, self.in_E, self.in_E_, self.in_G_ = _edit("0.25", 70), _edit("0.25", 70), _edit("100", 70), _edit("100", 70), _edit("100", 70)
+        # label | field | unit, two columns: isotropic inputs (ν, E) left, transverse ones (ν', E', G') right
+        for r, c, lbl, e, u in ((0, 0, "ν", self.in_v, ""), (1, 0, "E", self.in_E, "GPa"),
+                                (0, 3, "ν'", self.in_v_, ""), (1, 3, "E'", self.in_E_, "GPa"), (2, 3, "G'", self.in_G_, "GPa")):
+            grid.addWidget(QLabel(lbl), r, c); grid.addWidget(e, r, c + 1); grid.addWidget(QLabel(u), r, c + 2)
+        grid.setColumnMinimumWidth(2, 36)
+        grid.setColumnStretch(6, 1)
         v.addLayout(grid)
         row = QHBoxLayout()
         self.cb_matrix = QComboBox()
         self.cb_matrix.addItems(["3D Elastic Modulus Matrix (Voigt)", "3D Compliance Matrix (Voigt)"])
         self.cb_matrix.setCurrentIndex(1)
         self.btn_apply = QPushButton("Apply"); self.btn_apply.clicked.connect(self.apply_elastic)
+        self.btn_apply.setToolTip("Fill the matrix below from ν, E (and ν', E', G')")
         row.addWidget(self.cb_matrix, 1); row.addWidget(self.btn_apply)
         v.addLayout(row)
         self.table = QTableWidget(6, 6)
         self.table.horizontalHeader().setVisible(False); self.table.verticalHeader().setVisible(False)
-        for c in range(6):
-            self.table.setColumnWidth(c, 62)
-        self.table.verticalHeader().setDefaultSectionSize(22)
-        self.table.setFixedHeight(6 * 22 + 4)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        fit_table_height(self.table)          # all six rows visible, no scrollbar
         v.addWidget(self.table)
         v.addWidget(QLabel("(Unit: GPa or 1/GPa)"))
         left.addWidget(g)
@@ -99,6 +102,7 @@ class BoreholePanel(QWidget):
             grid.addWidget(QLabel(k), r, 0); grid.addWidget(self.in_S[k], r, 1); grid.addWidget(QLabel("MPa"), r, 2)
         for r, k in enumerate(("Sxy", "Syz", "Sxz")):
             grid.addWidget(QLabel(k), r, 3); grid.addWidget(self.in_S[k], r, 4); grid.addWidget(QLabel("MPa"), r, 5)
+        grid.setColumnMinimumWidth(2, 44)                 # keep "MPa" apart from the shear-stress labels
         self.in_Pp = _edit("10")
         grid.addWidget(QLabel("Pore Pressure"), 3, 0, 1, 1); grid.addWidget(self.in_Pp, 3, 1); grid.addWidget(QLabel("MPa"), 3, 2)
         self.cb_fluid = QCheckBox("Fluid Injection"); self.in_Pmud = _edit("0"); self.in_Pmud.setEnabled(False)
@@ -132,6 +136,7 @@ class BoreholePanel(QWidget):
 
         self.btn_run = QPushButton("Run")
         self.btn_run.setStyleSheet("font-weight: bold; padding: 8px;")
+        self.btn_run.setDefault(True)
         self.btn_run.clicked.connect(self.run)
         left.addWidget(self.btn_run)
         self.lbl_status = QLabel("")
@@ -232,11 +237,16 @@ class BoreholePanel(QWidget):
             e.setEnabled(trans)
         self.table.setEditTriggers(QTableWidget.EditTrigger.AllEditTriggers if ortho else QTableWidget.EditTrigger.NoEditTriggers)
         self.btn_apply.setEnabled(not ortho)
+        self.table.setStyleSheet("" if ortho else "QTableWidget { background: palette(window); color: palette(dark); }")
+        self.table.setSelectionMode(QTableWidget.SelectionMode.ExtendedSelection if ortho else QTableWidget.SelectionMode.NoSelection)
+        self.table.setFocusPolicy(Qt.FocusPolicy.StrongFocus if ortho else Qt.FocusPolicy.NoFocus)
 
     def _set_table(self, M: np.ndarray):
         for i in range(6):
             for j in range(6):
-                self.table.setItem(i, j, QTableWidgetItem(f"{M[i, j]:.6g}"))
+                it = QTableWidgetItem(f"{M[i, j]:.6g}")
+                it.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                self.table.setItem(i, j, it)
 
     def _get_table(self) -> np.ndarray:
         return np.array([[float(self.table.item(i, j).text()) for j in range(6)] for i in range(6)])
@@ -319,10 +329,11 @@ class BoreholePanel(QWidget):
         if self.rb_contour.isChecked():
             x, y = f.r * np.cos(f.theta), f.r * np.sin(f.theta)
             pc = ax.pcolormesh(x, y, val, cmap="jet", shading="gouraud")
-            self.plot_stress_w.figure.colorbar(pc, ax=ax)
+            self.plot_stress_w.figure.colorbar(pc, ax=ax).set_label("Stress (MPa)")
             lim = f.radius * 3
             ax.set_xlim(-lim, lim); ax.set_ylim(-lim, lim)
             ax.set_aspect("equal")
+            ax.set_xlabel("x (m)"); ax.set_ylabel("y (m)")
             ax.set_title(title)
             s = self.strength()
             if s is not None:
@@ -438,7 +449,7 @@ class BoreholePanel(QWidget):
         o = self.orient
         ax = self.plot_ucs.clear()
         pc = ax.pcolormesh(o.X, o.Y, o.UCS, cmap="jet", shading="gouraud")
-        cb = self.plot_ucs.figure.colorbar(pc, ax=ax, orientation="horizontal")
+        cb = self.plot_ucs.figure.colorbar(pc, ax=ax, orientation="horizontal", shrink=0.6, pad=0.04, aspect=30)
         cb.set_label("(MPa)")
         ang = np.linspace(0, 2 * np.pi, 361)
         ax.plot(o.R * np.cos(ang), o.R * np.sin(ang), "k", linewidth=0.8)
@@ -448,7 +459,7 @@ class BoreholePanel(QWidget):
         ax.annotate("SHmax", xy=(o.R * 0.98, 0), xytext=(o.R * 1.25, 0), arrowprops=dict(arrowstyle="->"), va="center")
         ax.annotate("Shmin", xy=(0, o.R * 0.98), xytext=(0, o.R * 1.25), arrowprops=dict(arrowstyle="->"), ha="center")
         ax.set_xlim(-1.4 * o.R, 1.4 * o.R); ax.set_ylim(-1.4 * o.R, 1.4 * o.R)
-        ax.set_aspect("equal"); ax.set_xticks([]); ax.set_yticks([])
+        ax.set_aspect("equal"); ax.set_xticks([]); ax.set_yticks([]); ax.set_frame_on(False)
         ax.set_title("Required UCS (lower hemisphere, equal area)")
         self.plot_ucs.draw()
 
@@ -463,6 +474,6 @@ class BoreholePanel(QWidget):
                 ax.plot([x + c * np.cos(a), x - c * np.cos(a)], [y + c * np.sin(a), y - c * np.sin(a)], "k", linewidth=0.8)
         ax.plot(o.R * np.cos(ang), o.R * np.sin(ang), "k", linewidth=0.5)
         ax.set_xlim(-1.25 * o.R, 1.25 * o.R); ax.set_ylim(-1.25 * o.R, 1.25 * o.R)
-        ax.set_aspect("equal"); ax.set_xticks([]); ax.set_yticks([])
+        ax.set_aspect("equal"); ax.set_xticks([]); ax.set_yticks([]); ax.set_frame_on(False)
         ax.set_title("Borehole Breakout Orientation")
         self.plot_obb.draw()

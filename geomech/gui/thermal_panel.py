@@ -92,10 +92,13 @@ class ThermalPanel(QWidget):
 
         self.btn_calc = QPushButton("Calculate temperature distribution")
         self.btn_calc.setStyleSheet("font-weight: bold; padding: 6px;")
+        self.btn_calc.setDefault(True)
         self.btn_calc.clicked.connect(self.calculate)
         left.addWidget(self.btn_calc)
         row = QHBoxLayout()
-        row.addWidget(QLabel("Outlet fluid temperature"))
+        lbl = QLabel("Outlet fluid temperature")
+        lbl.setStyleSheet("font-weight: bold;")
+        row.addWidget(lbl)
         self.out_T = QLineEdit(); self.out_T.setReadOnly(True); self.out_T.setMaximumWidth(110)
         self.out_T.setAlignment(Qt.AlignmentFlag.AlignRight)
         row.addWidget(self.out_T); row.addWidget(QLabel("°C")); row.addStretch(1)
@@ -125,6 +128,8 @@ class ThermalPanel(QWidget):
             self.ov_box[attr], self.ov_edit[attr] = cb, e
             grid.addWidget(cb, r, 5); grid.addWidget(e, r, 6); grid.addWidget(QLabel(unit), r, 7)
         grid.setColumnMinimumWidth(4, 24)
+        for cb in self.ov_box.values():
+            cb.setToolTip("Use a different value for this parameter in the next profile curve (sensitivity)")
         self.btn_plot = QPushButton("Plot"); self.btn_plot.clicked.connect(self.plot_profile)
         self.btn_clear = QPushButton("Clear"); self.btn_clear.clicked.connect(self.clear_profiles)
         grid.addWidget(self.btn_plot, 2, 1, 1, 2); grid.addWidget(self.btn_clear, 3, 1, 1, 2)
@@ -209,7 +214,7 @@ class ThermalPanel(QWidget):
             ax.plot([0, f.along.max()], [offset, offset], "k--", linewidth=0.5)
         cb = self.plot_field.figure.colorbar(cs, ax=ax)
         cb.set_ticks(np.round(np.linspace(f.T_wo, f.T_ro, 8), 2))
-        cb.set_label("Outlet fluid temperature (°C)")
+        cb.set_label("Rock temperature (°C)")
         ax.set_aspect("equal")
         ax.set_xlabel("Distance along fracture (m)")
         ax.set_ylabel("Normal distance from fracture (m)")
@@ -241,8 +246,9 @@ class ThermalPanel(QWidget):
         ax.set_xlabel("Distance (m)" if axis == "distance" else "Time (year)")
         ax.set_ylabel("Fluid temperature (°C)")
         ax.set_xlim(start, end); ax.set_ylim(0, T_ro)
-        ax.grid(True, which="both")
         ax.minorticks_on()
+        ax.grid(True, which="major", alpha=0.6)
+        ax.grid(True, which="minor", alpha=0.15, linewidth=0.5)
         if self._curves:
             ax.legend(loc="lower right" if axis == "distance" else "lower left")
         self.plot_prof.draw()

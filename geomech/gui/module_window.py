@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 
 from geomech.gui import plotstyle
 from geomech.gui.mplcanvas import MplWidget
-from geomech.gui.util import default_window_size
+from geomech.gui.util import align_numeric_edits, default_window_size
 
 FONT_SCALE_RANGE = (50, 200)
 FONT_SCALE_STEP = 10
@@ -56,6 +56,7 @@ class ModuleWindow(QMainWindow):
         self.panel = panel
         self.setWindowTitle(panel.windowTitle() or title)
         self.setCentralWidget(panel)
+        align_numeric_edits(panel)            # number fields line up on the right in every module
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         menu = self.menuBar().addMenu("&Plot")
 

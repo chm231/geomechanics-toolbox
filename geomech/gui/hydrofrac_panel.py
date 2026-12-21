@@ -6,12 +6,13 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QButtonGroup, QCheckBox, QComboBox, QFormLayout, QGridLayout,
     QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
-    QRadioButton, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
+    QRadioButton, QHeaderView, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from geomech.core import hydrofrac as hf
 from geomech.core import units as U
 from geomech.gui.mplcanvas import MplWidget
+from geomech.gui.util import fit_table_height
 
 
 class _Input(QWidget):
@@ -149,10 +150,10 @@ class HydrofracPanel(QWidget):
         self.table = QTableWidget(len(self.RESULT_ROWS), 2)
         self.table.setHorizontalHeaderLabels(["Value", "Unit"])
         self.table.setVerticalHeaderLabels([r[0] for r in self.RESULT_ROWS])
-        self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.setColumnWidth(0, 90)
-        self.table.verticalHeader().setDefaultSectionSize(22)
-        self.table.setMinimumHeight(22 * (len(self.RESULT_ROWS) + 1) + 8)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        fit_table_height(self.table, row_height=22)      # every result visible, no scrollbars
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         v.addWidget(self.table)
         left.addWidget(g)
@@ -277,7 +278,9 @@ class HydrofracPanel(QWidget):
         for i, ((_, kind), v) in enumerate(zip(self.RESULT_ROWS, vals)):
             unit = du[kind]
             txt = "-" if np.isnan(v) else f"{U.from_si(v, kind, unit):.6g}"
-            self.table.setItem(i, 0, QTableWidgetItem(txt))
+            item = QTableWidgetItem(txt)
+            item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            self.table.setItem(i, 0, item)
             self.table.setItem(i, 1, QTableWidgetItem(unit))
 
     # ---------------------------------------------------------------- plots

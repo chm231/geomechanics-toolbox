@@ -49,12 +49,13 @@ class Sizes:
 
 
 SCREEN = Sizes(title=14, label=13, tick=12, legend=11, offset=12)      # embedded canvases (8 x 6 in reference)
+SCREEN_MIN = Sizes(title=10.5, label=9.5, tick=8.5, legend=8.5, offset=8.5)   # readability floor on screen [pt]
 PAPER = Sizes(title=24, label=22, tick=20, legend=18, offset=20)       # the reference scripts' sizes
 
 # rcParams applied while the style is on (affects artists created afterwards)
 _RC = {
     "font.family": "serif", "font.serif": SERIF, "mathtext.fontset": "stix",
-    "axes.formatter.use_mathtext": True, "axes.formatter.limits": (-2, 3),
+    "axes.formatter.use_mathtext": True, "axes.formatter.limits": (-3, 4),
     "xtick.direction": "in", "ytick.direction": "in", "xtick.top": True, "ytick.right": True,
     "axes.linewidth": 1.2, "axes.edgecolor": "black",
     "legend.frameon": True, "legend.framealpha": 1.0, "legend.edgecolor": "black", "legend.fancybox": False,
@@ -66,12 +67,12 @@ _font_scale = 1.0
 
 class ScientificFormatter(ScalarFormatter):
     """ScalarFormatter that writes the exponent as x10^n in math text once the values leave
-    10^-2..10^3, optionally with a fixed number of decimals on the tick labels."""
+    10^-3..10^4 (so 1000 m stays "1000", not "1.0 x10^3"), optionally with a fixed number of decimals on the tick labels."""
 
     def __init__(self, decimals: int | None = None):
         super().__init__(useMathText=True)
         self.set_scientific(True)
-        self.set_powerlimits((-2, 3))
+        self.set_powerlimits((-3, 4))
         self._decimals = decimals
 
     def _set_format(self):
@@ -205,6 +206,10 @@ def style_figure(fig, sizes: Sizes = SCREEN, decimals: int | None = None, adapti
     """Style every axes of `fig`; with `adaptive` the sizes are multiplied by adaptive_factor(fig)."""
     k = adaptive_factor(fig) if adaptive else 1.0
     s = sizes.scaled(k)
+    if adaptive and sizes is SCREEN:      # small windows: never below a readable size on screen
+        s = Sizes(*(max(a, b) for a, b in zip((s.title, s.label, s.tick, s.legend, s.offset),
+                                                (SCREEN_MIN.title, SCREEN_MIN.label, SCREEN_MIN.tick,
+                                                 SCREEN_MIN.legend, SCREEN_MIN.offset))), line=s.line)
     for ax in fig.axes:
         style_axes(ax, s, decimals)
     st = getattr(fig, "_suptitle", None)

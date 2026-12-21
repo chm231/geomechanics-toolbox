@@ -124,10 +124,13 @@ class MohrPanel(QWidget):
         all_y = np.concatenate([c.points()[1] for c in (*r.circles, r.aux_theta, r.aux_phi)])
         ax.plot([r.sigma_n, r.sigma_n], [r.tau_n, 0], "k--", linewidth=1)
         ax.plot([r.sigma_n, 0], [r.tau_n, r.tau_n], "k--", linewidth=1)
-        ax.text(r.sigma_n, 0, f"  {r.sigma_n:.4g}", va="bottom", ha="right")
-        ax.text(all_x.min(), r.tau_n, f"  {r.tau_n:.4g}", va="top", ha="left")
+        # value labels sit beside the dashed guides, the σ names just above the axis: nothing on the tick labels
+        ax.annotate(f"σn = {r.sigma_n:.4g}", (r.sigma_n, r.tau_n / 2), xytext=(-4, 0), textcoords="offset points",
+                    rotation=90, va="center", ha="right")
+        ax.annotate(f"τn = {r.tau_n:.4g}", (all_x.min(), r.tau_n), xytext=(4, 3), textcoords="offset points",
+                    va="bottom", ha="left")
         for s, name in zip(r.sigma, ("σ₁", "σ₂", "σ₃")):
-            ax.text(s + 0.5, 0, name, va="top", ha="left", fontsize=14)
+            ax.annotate(name, (s, 0), xytext=(4, 3), textcoords="offset points", va="bottom", ha="left", fontsize=13)
         lo, hi = ax.get_xlim() if self._n_plots > 1 else (all_x.min(), all_x.max())
         ax.set_xlim(min(lo, all_x.min()), max(hi, all_x.max()))
         ax.set_ylim(0, max(ax.get_ylim()[1] if self._n_plots > 1 else 0, all_y.max() * 1.05))
